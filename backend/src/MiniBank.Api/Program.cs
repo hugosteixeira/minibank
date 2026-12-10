@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
@@ -8,6 +8,8 @@ using MiniBank.Api.Accounts;
 using MiniBank.Api.Auth;
 using MiniBank.Api.Data;
 using MiniBank.Api.Idempotency;
+using MiniBank.Api.Notifications;
+using MiniBank.Api.Outbox;
 using MiniBank.Domain;
 using Scalar.AspNetCore;
 
@@ -19,6 +21,12 @@ builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IdempotencyContext>();
+builder.Services.AddSingleton<RabbitMqConnection>();
+builder.Services.AddSingleton<IEventPublisher, RabbitMqEventPublisher>();
+builder.Services.AddScoped<OutboxProcessor>();
+builder.Services.AddScoped<NotificationHandler>();
+if (builder.Configuration.GetValue("Outbox:Enabled", true)) builder.Services.AddHostedService<OutboxPublisher>();
+if (builder.Configuration.GetValue("Notifications:Enabled", true)) builder.Services.AddHostedService<NotificationConsumer>();
 builder.Services.AddDbContext<MiniBankDbContext>(o => o
     .UseNpgsql(builder.Configuration.GetConnectionString("Postgres"))
     .UseSnakeCaseNamingConvention());
@@ -63,6 +71,7 @@ app.MapGet("/health", async (MiniBankDbContext db, CancellationToken ct) =>
 
 app.MapAuthEndpoints();
 app.MapAccountEndpoints();
+app.MapNotificationEndpoints();
 
 if (app.Configuration.GetValue("Database:MigrateOnStartup", false))
 {

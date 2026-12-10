@@ -11,6 +11,19 @@ public static class Money
             throw new DomainException(DomainErrors.InvalidAmount,
                 $"Amount must be between 1 and {MaxAmountCents} cents.");
     }
+
+    private static readonly System.Globalization.NumberFormatInfo DotThousands = new() { NumberGroupSeparator = "." };
+
+    /// <summary>
+    /// Brazilian style, from integer cents with no floating point: 123456 gives "R$ 1.234,56".
+    /// A fixed format, not CultureInfo("pt-BR"), so it does not depend on the ICU data of the host.
+    /// </summary>
+    public static string FormatBrl(long cents)
+    {
+        var sign = cents < 0 ? "-" : "";
+        var abs = (ulong)(cents < 0 ? -(cents + 1) : cents) + (cents < 0 ? 1UL : 0UL); // long.MinValue safe
+        return $"{sign}R$ {(abs / 100).ToString("#,0", DotThousands)},{abs % 100:00}";
+    }
 }
 
 public static class DomainErrors

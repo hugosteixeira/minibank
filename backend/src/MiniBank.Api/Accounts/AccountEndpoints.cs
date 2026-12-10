@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MiniBank.Api.Auth;
 using MiniBank.Api.Data;
 using MiniBank.Api.Idempotency;
+using MiniBank.Api.Outbox;
 using MiniBank.Domain;
 
 namespace MiniBank.Api.Accounts;
@@ -101,6 +102,10 @@ public static class AccountEndpoints
 
                 var (transfer, outEntry, inEntry) = Transfer.Execute(from, to, req.AmountCents, req.Description, clock.GetUtcNow());
                 db.AddRange(transfer, outEntry, inEntry);
+                // Same transaction as the money (ADR 0003): the event exists if and only if the transfer does.
+                db.OutboxMessages.Add(OutboxMessage.Create(EventTypes.TransferCompleted, new TransferCompleted(
+                    transfer.Id, from.Id, to.Id, to.UserId, from.Number, transfer.AmountCents, transfer.Description, transfer.CreatedAt),
+                    transfer.CreatedAt));
                 var response = idem.Stage(db, StatusCodes.Status201Created,
                     new TransferResponse(transfer.Id, from.BalanceCents, EntryResponse.From(outEntry)));
                 return await idem.SaveAsync(db, response, ct);

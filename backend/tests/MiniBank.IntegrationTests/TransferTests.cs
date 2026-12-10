@@ -213,6 +213,10 @@ public sealed class TransferTests(MiniBankFactory factory)
         var outEntries = await factory.WithDbAsync(db => db.LedgerEntries
             .CountAsync(e => e.Type == MiniBank.Domain.LedgerEntryType.TransferOut && e.TransferId != null && committed.Contains(e.TransferId.Value)));
         Assert.Equal(committed.Count, outEntries);
+        // One TransferCompleted event per committed transfer: a retried attempt must not leave an extra row.
+        var payloads = await factory.WithDbAsync(db => db.OutboxMessages
+            .Where(m => m.Type == MiniBank.Api.Outbox.EventTypes.TransferCompleted).Select(m => m.Payload).ToListAsync());
+        Assert.Equal(committed.Count, payloads.Count(p => accountIds.Any(id => p.Contains(id.ToString()))));
     }
 
     private async Task AssertConservedAsync(HttpClient[] clients, long expectedTotal)

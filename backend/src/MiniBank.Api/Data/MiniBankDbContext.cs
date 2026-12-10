@@ -1,5 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using MiniBank.Api.Idempotency;
+using MiniBank.Api.Notifications;
+using MiniBank.Api.Outbox;
 using MiniBank.Domain;
 
 namespace MiniBank.Api.Data;
@@ -11,6 +13,8 @@ public sealed class MiniBankDbContext(DbContextOptions<MiniBankDbContext> option
     public DbSet<LedgerEntry> LedgerEntries => Set<LedgerEntry>();
     public DbSet<Transfer> Transfers => Set<Transfer>();
     public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -58,6 +62,23 @@ public sealed class MiniBankDbContext(DbContextOptions<MiniBankDbContext> option
             // text, not jsonb: jsonb reorders keys, and a replay must be byte-identical to the first response.
             b.Property(r => r.ResponseBody).HasColumnType("text");
             b.HasOne<User>().WithMany().HasForeignKey(r => r.UserId);
+        });
+
+        model.Entity<OutboxMessage>(b =>
+        {
+            b.Property(m => m.Type).HasMaxLength(100);
+            // Partial index: the publisher only ever scans unprocessed rows, in order.
+            b.HasIndex(m => m.OccurredAt).HasFilter("processed_at IS NULL").HasDatabaseName("ix_outbox_messages_unprocessed");
+        });
+
+        model.Entity<Notification>(b =>
+        {
+            b.HasIndex(n => n.MessageId).IsUnique();
+            b.HasIndex(n => new { n.UserId, n.CreatedAt });
+            b.Property(n => n.Type).HasMaxLength(100);
+            b.Property(n => n.Title).HasMaxLength(100);
+            b.Property(n => n.Body).HasMaxLength(300);
+            b.HasOne<User>().WithMany().HasForeignKey(n => n.UserId);
         });
     }
 }
