@@ -19,6 +19,7 @@ A digital bank API (ASP.NET Core 10 + EF Core + PostgreSQL + RabbitMQ) and an in
 - `docs/adr/`: architecture decisions.
 - `.claude/skills/`: repeatable procedures (new feature, money operation, EF migration).
 - `.claude/agents/`: specialised subagents (spec writer, test writer, money reviewer).
+- `docs/prompts/`: prompt log, one synthetic prompt per step (see its README).
 
 ## Money rules (never break these)
 
@@ -39,7 +40,10 @@ A digital bank API (ASP.NET Core 10 + EF Core + PostgreSQL + RabbitMQ) and an in
 4. Before opening the PR, run the `money-reviewer` agent on the diff when it touches money.
 5. CI must be green. Before merge, Codex reviews the PR diff; its findings are posted on the PR
    and addressed in a follow-up commit or answered.
-6. Squash merge. The PR description says what changed, how it was tested, and what the AI did.
+6. Every PR adds or updates its step in `docs/prompts/`: a synthetic, well-structured prompt
+   (role, context, task, constraints, done when) that describes the work, plus what the AI did
+   and what humans decided. Rewrite the request; never paste chat messages verbatim.
+7. Squash merge. The PR description says what changed, how it was tested, and what the AI did.
 
 ## Commands
 
