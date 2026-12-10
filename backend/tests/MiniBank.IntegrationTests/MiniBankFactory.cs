@@ -20,6 +20,7 @@ public sealed class MiniBankFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Jwt:SigningKey", "integration-tests-only-signing-key-0123456789abcdef");
     }
 
     /// <summary>Runs <paramref name="action"/> with a fresh DbContext, to assert on database state.</summary>

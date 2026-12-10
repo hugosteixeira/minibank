@@ -1,6 +1,12 @@
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using MiniBank.Api;
+using MiniBank.Api.Accounts;
+using MiniBank.Api.Auth;
 using MiniBank.Api.Data;
+using MiniBank.Domain;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,14 +14,28 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ErrorHandling>();
 builder.Services.AddOpenApi();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddDbContext<MiniBankDbContext>(o => o
     .UseNpgsql(builder.Configuration.GetConnectionString("Postgres"))
     .UseSnakeCaseNamingConvention());
+
+var jwt = JwtOptions.FromConfiguration(builder.Configuration);
+builder.Services.AddSingleton(jwt);
+builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.MapInboundClaims = false; // keep "sub" as is
+    o.TokenValidationParameters = jwt.ValidationParameters();
+});
+builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapOpenApi();
 app.MapScalarApiReference("/docs");
@@ -25,6 +45,9 @@ app.MapGet("/health", async (MiniBankDbContext db, CancellationToken ct) =>
         ? Results.Ok(new { status = "healthy" })
         : Results.Problem("Database unreachable.", statusCode: StatusCodes.Status503ServiceUnavailable))
     .ExcludeFromDescription();
+
+app.MapAuthEndpoints();
+app.MapAccountEndpoints();
 
 if (app.Configuration.GetValue("Database:MigrateOnStartup", false))
 {

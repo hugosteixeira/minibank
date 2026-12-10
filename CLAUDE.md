@@ -38,7 +38,8 @@ A digital bank API (ASP.NET Core 10 + EF Core + PostgreSQL + RabbitMQ) and an in
 3. Write or update tests in the same PR (`test-writer` agent). New money logic needs an
    integration test (`money-operation` skill).
 4. Before opening the PR, run the `money-reviewer` agent on the diff when it touches money.
-5. CI must be green. Before merge, Codex reviews the PR diff; its findings are posted on the PR
+5. CI must be green on the head commit (`gh pr checks <n>` shows every check passed, none
+   pending) before merging. Before merge, Codex reviews the PR diff; its findings are posted on the PR
    and addressed in a follow-up commit or answered.
 6. Every PR adds or updates its step in `docs/prompts/`: a synthetic, well-structured prompt
    (role, context, task, constraints, done when) that describes the work, plus what the AI did

@@ -18,7 +18,9 @@ leaving a negative balance (lost update).
 ## Decision
 
 Option 3, using PostgreSQL's system column `xmin` as the concurrency token (no extra column).
-Money operations run inside a retry loop (up to 5 attempts, short random backoff). If every attempt
+Money operations run inside a retry loop (up to 10 attempts, exponential backoff with full
+jitter capped at 200 ms). The first version used 5 attempts with a linear backoff; the integration
+test with 20 parallel deposits on one account got 409 on 4 of them, so the limit was raised. If every attempt
 conflicts, the API answers `409 Conflict` and the client may retry with the same idempotency key.
 
 ## Consequences
