@@ -14,14 +14,20 @@ public sealed class User
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
-        return new User
+        var user = new User
         {
             Id = Guid.NewGuid(),
             Email = email.Trim().ToLowerInvariant(),
             Name = name.Trim(),
-            PasswordHash = passwordHash,
             CreatedAt = now,
         };
+        user.SetPasswordHash(passwordHash);
+        return user;
+    }
+
+    public void SetPasswordHash(string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        PasswordHash = passwordHash;
     }
 }

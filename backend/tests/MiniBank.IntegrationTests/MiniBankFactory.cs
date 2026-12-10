@@ -12,6 +12,8 @@ namespace MiniBank.IntegrationTests;
 /// </summary>
 public sealed class MiniBankFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string SigningKey = "integration-tests-only-signing-key-0123456789abcdef";
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
 
     public async Task InitializeAsync() => await _postgres.StartAsync();
@@ -20,6 +22,8 @@ public sealed class MiniBankFactory : WebApplicationFactory<Program>, IAsyncLife
     {
         builder.UseSetting("ConnectionStrings:Postgres", _postgres.GetConnectionString());
         builder.UseSetting("Database:MigrateOnStartup", "true");
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
+        builder.UseSetting("RateLimit:AuthPerMinute", "100000"); // every test client shares one "IP"
     }
 
     /// <summary>Runs <paramref name="action"/> with a fresh DbContext, to assert on database state.</summary>

@@ -6,7 +6,7 @@ services:
       POSTGRES_DB: minibank
       POSTGRES_USER: minibank
       POSTGRES_PASSWORD: minibank
-    ports: ["127.0.0.1:5432:5432"]
+    ports: ["127.0.0.1:5433:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U minibank -d minibank"]
@@ -26,6 +26,7 @@ services:
     environment:
       ConnectionStrings__Postgres: Host=postgres;Database=minibank;Username=minibank;Password=minibank
       Database__MigrateOnStartup: "true"
+      Jwt__SigningKey: local-development-only-signing-key-change-me
     ports: ["127.0.0.1:8080:8080"]
     depends_on:
       postgres: { condition: service_healthy }
