@@ -61,3 +61,4 @@ reviews are addressed with CI green.
   connection whose setup fails is disposed; requeues pause 1 s; the consumer validates every
   required event field (missing JSON fields deserialize to defaults); the duplicate-delivery test
   waits for a marker message instead of a fixed delay.
+- CI caught a flaky test the local runs missed: an exclusive auto-delete observer queue is removed asynchronously when its connection closes, and a publish routed to it meanwhile is nacked by the broker. The test now deletes the queue explicitly. The production publisher already treats a nack as a failure (the row stays pending and is retried).

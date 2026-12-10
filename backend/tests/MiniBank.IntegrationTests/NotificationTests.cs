@@ -62,6 +62,9 @@ public sealed class NotificationTests(MessagingFactory factory)
         Assert.Equal(outbox.Id.ToString(), published.BasicProperties.MessageId);
         Assert.True(published.BasicProperties.Persistent);
         Assert.Equal("application/json", published.BasicProperties.ContentType);
+        // Delete it now (synchronous RPC). Left to auto-delete on close, it is removed asynchronously, and a
+        // publish routed to it meanwhile is nacked, which failed the next test on CI.
+        await channel.QueueDeleteAsync(observer.QueueName);
         await AssertAccountAsync(factory, from, 100, 2);
         await AssertAccountAsync(factory, to, amount, 1);
     }
