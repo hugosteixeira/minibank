@@ -20,7 +20,11 @@ to the evidence, and CI is green.
 
 ## Agents, skills and tools
 
-- Claude Code only; Codex (read-only) reviewed the PR.
+- Claude Code wrote the docs. Codex (read-only) checked every claim against the repository and
+  found 19 precision problems, all fixed: the idempotency key is optional and only successes are
+  stored, the web app has no C# `long`, the run walkthrough needs two accounts, toolchain
+  prerequisites, web test counts, the #11 exception to the standard loop, missing links and a
+  step count that did not match.
 
 ## Human decisions and corrections
 

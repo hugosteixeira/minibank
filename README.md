@@ -16,9 +16,9 @@ The bugs that matter in a bank are the ones interviews ask about:
 | Problem | What goes wrong | How MiniBank handles it |
 |---|---|---|
 | **Concurrency** | Two withdrawals read the same balance and both succeed | Optimistic concurrency on PostgreSQL `xmin`, retried with jittered backoff ([ADR 0002](docs/adr/0002-optimistic-concurrency.md)); a check constraint keeps balances non-negative |
-| **Retries** | A client times out, retries, and pays twice | `Idempotency-Key` on every money POST. The key is stored **in the same transaction** as the money change, and replays return the byte-identical first response ([spec 02](docs/specs/02-transfers.md)) |
+| **Retries** | A client times out, retries, and pays twice | Optional `Idempotency-Key` on deposits, withdrawals and transfers. A successful response is stored **in the same transaction** as the money change; the same key with the same request replays its status and byte-identical body, and failures store nothing, so they can be retried ([spec 02](docs/specs/02-transfers.md)) |
 | **Lost events** | The transfer commits but the broker is down, so the notification is lost | Transactional outbox, publisher confirms, at-least-once delivery, consumer deduplicates by message id ([ADR 0003](docs/adr/0003-transactional-outbox.md)) |
-| **Money as float** | `0.1 + 0.2` | `long` cents everywhere, API and web; every balance change has a ledger entry, and `balance == sum(ledger)` is tested ([ADR 0001](docs/adr/0001-money-as-cents-and-ledger.md)) |
+| **Money as float** | `0.1 + 0.2` | Integer cents: `long` in the API; the web app parses input to integer cents with string operations, never floats. Every balance change has a ledger entry, and `balance == sum(ledger)` is tested ([ADR 0001](docs/adr/0001-money-as-cents-and-ledger.md)) |
 
 ## Architecture
 
@@ -34,7 +34,7 @@ flowchart LR
 ```
 
 - **API** (`backend/`): Minimal APIs, EF Core 10 + Npgsql, JWT auth, ProblemDetails with
-  business error `code`s, OpenAPI with Scalar at `/docs`, rate-limited auth.
+  business error `code`s, OpenAPI with Scalar at `/docs`, rate-limited `/auth` (login and registration).
 - **Messaging**: the outbox publisher and the notification consumer are `BackgroundService`s in the
   API process. The API starts and moves money with RabbitMQ down.
 - **Web** (`frontend/`): Next.js 16 App Router as a backend for frontend. The JWT stays in an
@@ -53,8 +53,9 @@ Requirements: Docker.
 docker compose up --build
 ```
 
-- Web app: http://localhost:3000. Sign up, open an account, deposit, transfer to a second user,
-  and see their notification.
+- Web app: http://localhost:3000. Sign up two users and open an account for each. Deposit as the
+  first, transfer to the second user's account number, then sign in as the second to see the
+  notification.
 - API docs (Scalar): http://localhost:8080/docs
 - RabbitMQ management: http://localhost:15672 (guest / guest)
 
@@ -63,13 +64,15 @@ set `Jwt__SigningKey` (32+ characters); the API refuses to start without one.
 
 ## Tests
 
+Requirements: .NET 10 SDK, Node.js 24 with npm, and Docker for the integration tests.
+
 ```bash
 dotnet test backend/MiniBank.slnx           # needs Docker: Testcontainers starts PostgreSQL and RabbitMQ
 cd frontend && npm ci && npm test && npm run lint && npm run build
 ```
 
-- 42 unit and 108 integration tests against real PostgreSQL and RabbitMQ containers, plus 4 web
-  unit suites.
+- 42 unit and 108 integration tests against a real PostgreSQL container (the messaging tests also
+  start RabbitMQ), plus 4 web unit tests in 2 files.
 - The tests cover concurrent transfers in both directions with money conserved, 20 parallel
   duplicates with one idempotency key moving money once, and the race on the key's primary key
   forced deterministically (checked by mutation).
@@ -85,7 +88,8 @@ CI runs on every pull request:
 
 ## How it was built
 
-Every feature followed the same loop. It is written down in [CLAUDE.md](CLAUDE.md),
+Features followed this standard loop (the web app, #11, was the exception: Claude wrote the spec and
+Codex wrote both the code and its tests). It is written down in [CLAUDE.md](CLAUDE.md),
 [AGENTS.md](AGENTS.md) and the `new-feature` skill:
 
 1. **Issue → spec.** A `spec-writer` subagent drafts `docs/specs/NN-*.md`; Claude Code settles the open questions.

@@ -1,5 +1,7 @@
 # How AI agents built MiniBank
 
+[README (English)](../README.md) · [README (Português)](../README.pt-BR.md)
+
 This page shows the AI use in this project: which agent did what in each pull request, and what a
 human-in-the-loop check caught. The [prompt log](prompts) has one structured, synthetic prompt per
 step: context, task, constraints and done-when. It is not a chat transcript.
@@ -16,11 +18,14 @@ step: context, task, constraints and done-when. It is not a chat transcript.
 
 Skills in [`.claude/skills`](../.claude/skills):
 
-- `new-feature`: the 10-step loop below.
+- [`new-feature`](../.claude/skills/new-feature/SKILL.md): the full 10-step loop, summarized below.
 - `money-operation`: the checklist for anything that changes a balance.
 - `ef-migration`: how to add and check a migration.
 
-## The loop (every PR)
+## The standard feature loop
+
+Feature PRs followed it, with the variations noted per PR (the web app in #11, and the CI rule
+added after #7).
 
 1. Issue, then a spec (`spec-writer`). Claude Code answers the spec's open questions in the spec itself.
 2. Branch `feat/<issue>-<name>`.
@@ -96,11 +101,11 @@ Skills in [`.claude/skills`](../.claude/skills):
 
 - Claude Code wrote spec 04. Codex built the whole frontend: BFF, screens, PWA, tests, Dockerfile, CI job.
 - Claude Code's browser check against the full stack showed unstyled pages. The Tailwind loader rule had been dropped from `next.config.ts`. Lint, tests and build all passed with it missing.
-- Codex's review (a fresh read-only session) found two problems, both fixed:
+- Codex's review (a fresh read-only session) found these problems, all fixed:
   - A password could reach the URL before hydration.
   - The BFF accepted cross-origin mutations.
 
-  The shared auth rate limit was tracked as #12.
+  The service worker also stopped precaching `/`. The shared auth rate limit was tracked as #12.
 
 ## What this shows
 
