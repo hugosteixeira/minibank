@@ -1,4 +1,4 @@
-# Local development stack. Credentials here are for local use only.
+﻿# Local development stack. Credentials here are for local use only.
 services:
   postgres:
     image: postgres:17-alpine
@@ -25,6 +25,7 @@ services:
     build: ./backend
     environment:
       ConnectionStrings__Postgres: Host=postgres;Database=minibank;Username=minibank;Password=minibank
+      ConnectionStrings__RabbitMq: amqp://guest:guest@rabbitmq:5672
       Database__MigrateOnStartup: "true"
       Jwt__SigningKey: local-development-only-signing-key-change-me
     ports: ["127.0.0.1:8080:8080"]

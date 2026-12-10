@@ -14,7 +14,8 @@ One file per step, numbered in order. Every pull request adds or updates the fil
 | [000](000-project-plan.md) | Choose the project and plan it spec-first | (initial commit) |
 | [001](001-foundation.md) | Foundation: solution, domain, database, docker-compose, CI | #7 |
 | [002](002-accounts.md) | Auth, accounts, deposit, withdraw and statement | #8 |
-| [003](003-transfers-idempotency.md) | Transfers and Idempotency-Key | (this PR) |
+| [003](003-transfers-idempotency.md) | Transfers and Idempotency-Key | #9 |
+| [004](004-outbox-notifications.md) | Transactional outbox, RabbitMQ and notifications | (this PR) |
 
 ## Template
 

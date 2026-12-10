@@ -44,6 +44,7 @@ public sealed class IdempotencyTests(MiniBankFactory factory)
                 + (await GetAccountAsync(receiver)).BalanceCents);
             var transferCount = await factory.WithDbAsync(db => db.Transfers.CountAsync(t => t.FromAccountId == from.Id));
             Assert.Equal(transfer ? 1 : 0, transferCount);
+            Assert.Equal(transfer ? 1 : 0, await factory.WithDbAsync(db => db.OutboxMessages.CountAsync(m => m.Payload.Contains(from.Id.ToString()))));
             await AssertStoredResponseAsync(key, original.StatusCode, originalBody);
         }
         finally
