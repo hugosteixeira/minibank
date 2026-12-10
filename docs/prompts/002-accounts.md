@@ -52,7 +52,10 @@ concurrency tests pass repeatedly, and CI is green.
   startup; a design-time `DbContext` factory fixed it.
 - A smoke test of the compose stack found that host port 5432 was taken by a local PostgreSQL;
   the published port moved to 5433.
-- Codex (read-only) reviewed the pull request before merge.
+- Codex (read-only) reviewed the pull request and asked for changes. Fixed: statement offset
+  overflow on huge pages, 500 on emails over 254 characters, no rate limit on login, JWT tests
+  that varied more than one thing at a time. Deferred by design: idempotent replay (the next PR,
+  #3). Accepted: the fixed JWT key in the local-only compose file.
 
 ## Agents, skills and tools
 
