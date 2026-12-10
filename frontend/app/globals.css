@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+:root {
+  --blue: #002fa7;
+  --line: #dcdce1;
+  color: #17171c;
+  background: #f7f7f8;
+  font-family: "Helvetica Neue", Arial, sans-serif;
+}
+
+body { min-height: 100vh; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); font-weight: 700; letter-spacing: -.055em; line-height: 1.05; }
+h2 { font-size: 1.3rem; font-weight: 700; }
+a { color: var(--blue); text-underline-offset: .2em; }
+a:hover { text-decoration: underline; }
+a[aria-current="page"] { text-decoration: underline; font-weight: 700; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+button { cursor: pointer; min-height: 44px; }
+button:disabled { opacity: .55; cursor: default; }
+label { display: grid; gap: .4rem; font-weight: 600; }
+input { background: white; min-height: 44px; width: 100%; border: 1px solid #777782; padding: .65rem .8rem; font-weight: 400; }
+.primary, .secondary { padding: .65rem 1rem; font-weight: 700; border: 1px solid var(--blue); }
+.primary { color: white; background: var(--blue); }
+.secondary { color: var(--blue); background: white; }
+.primary:hover:not(:disabled) { background: #00237e; }
+.secondary:hover:not(:disabled) { background: #f0f3fb; }
+.panel { background: white; border: 1px solid var(--line); padding: clamp(1rem, 4vw, 2rem); }
+.number { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.error { color: #a21e2b; }
