@@ -16,7 +16,8 @@ One file per step, numbered in order. Every pull request adds or updates the fil
 | [002](002-accounts.md) | Auth, accounts, deposit, withdraw and statement | #8 |
 | [003](003-transfers-idempotency.md) | Transfers and Idempotency-Key | #9 |
 | [004](004-outbox-notifications.md) | Transactional outbox, RabbitMQ and notifications | #10 |
-| [005](005-web-app.md) | Next.js PWA web app | (this PR) |
+| [005](005-web-app.md) | Next.js PWA web app | #11 |
+| [006](006-readme-and-ai-workflow.md) | README (EN/PT) and AI workflow | #13 |
 
 ## Template
 
