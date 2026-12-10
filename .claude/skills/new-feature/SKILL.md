@@ -21,8 +21,11 @@ Follow these steps in order. Do not write production code before step 3 is done.
    `npm run lint && npm run build` in `frontend/`.
 7. **Self-review.** If the diff touches money, run the `money-reviewer` agent on
    `git diff main...HEAD` and fix every confirmed finding.
-8. **Pull request.** Push and open it with `gh pr create`, linking the issue (`Closes #<n>`).
+8. **Prompt log.** Add `docs/prompts/NNN-<step>.md` from the template in `docs/prompts/README.md`
+   and a row in its table: a rewritten, structured prompt for the work (not the chat text),
+   what the AI did, which agents and skills were used, and what a human decided or corrected.
+9. **Pull request.** Push and open it with `gh pr create`, linking the issue (`Closes #<n>`).
    The description has three sections: *What changed*, *How it was tested*, *AI usage*
    (which agent or skill did what, and what a human corrected).
-9. **Merge gate.** CI green, then Codex review of the diff posted as a PR comment, findings
+10. **Merge gate.** CI green, then Codex review of the diff posted as a PR comment, findings
    addressed, then squash merge.

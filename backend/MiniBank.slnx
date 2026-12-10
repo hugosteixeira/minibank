@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MiniBank.Api/MiniBank.Api.csproj" />
+    <Project Path="src/MiniBank.Domain/MiniBank.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MiniBank.IntegrationTests/MiniBank.IntegrationTests.csproj" />
+    <Project Path="tests/MiniBank.UnitTests/MiniBank.UnitTests.csproj" />
+  </Folder>
+</Solution>

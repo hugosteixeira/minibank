@@ -1,0 +1,41 @@
+# Prompt log
+
+A record of what was asked of the AI agents in this project and what they did, step by step.
+
+These are **synthetic prompts**: rewritten from the real conversation into a clean, reusable form
+(context, task, constraints, done when). They are not verbatim copies of chat messages. Each
+file also says which agents, skills and tools were used, what the AI produced, and what a human
+decided or corrected.
+
+One file per step, numbered in order. Every pull request adds or updates the file for its step.
+
+| # | Step | PR |
+|---|---|---|
+| [000](000-project-plan.md) | Choose the project and plan it spec-first | (initial commit) |
+| [001](001-foundation.md) | Foundation: solution, domain, database, docker-compose, CI | #1 |
+
+## Template
+
+```markdown
+# NNN: <step name>
+
+## Prompt
+
+**Role:** …
+**Context:** …
+**Task:** …
+**Constraints:** …
+**Done when:** …
+
+## What the AI did
+
+- …
+
+## Agents, skills and tools
+
+- …
+
+## Human decisions and corrections
+
+- …
+```
