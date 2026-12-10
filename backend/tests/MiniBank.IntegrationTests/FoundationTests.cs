@@ -70,5 +70,12 @@ public class FoundationTests(MiniBankFactory factory)
             await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => first.SaveChangesAsync());
             return 0;
         });
+
+        // Only the winning deposit persisted: no balance change and no ledger row from the loser.
+        var (balance, ledger) = await factory.WithDbAsync(async db => (
+            (await db.Accounts.SingleAsync(a => a.Id == accountId)).BalanceCents,
+            await db.LedgerEntries.Where(e => e.AccountId == accountId).Select(e => e.AmountCents).ToListAsync()));
+        Assert.Equal(100, balance);
+        Assert.Equal([100L], ledger);
     }
 }
