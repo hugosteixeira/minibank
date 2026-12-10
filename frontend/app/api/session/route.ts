@@ -1,7 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
-import { cookieName, cookieOptions, forward, unavailable, upstream } from "@/lib/upstream";
+﻿import { NextRequest, NextResponse } from "next/server";
+import { cookieName, cookieOptions, crossOrigin, forward, unavailable, upstream } from "@/lib/upstream";
 
 export async function POST(request: NextRequest) {
+  const forbidden = crossOrigin(request);
+  if (forbidden) return forbidden;
   try {
     const response = await upstream(request, "/auth/login");
     if (!response.ok) return forward(response);
@@ -17,6 +19,8 @@ export async function POST(request: NextRequest) {
 }
 
 export function DELETE(request: NextRequest) {
+  const forbidden = crossOrigin(request);
+  if (forbidden) return forbidden;
   const result = new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   result.cookies.set(cookieName, "", { ...cookieOptions(request), maxAge: 0 });
   return result;

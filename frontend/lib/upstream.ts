@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 
 export const cookieName = "minibank_session";
 export const cookieOptions = (request: NextRequest) => ({
@@ -7,6 +7,21 @@ export const cookieOptions = (request: NextRequest) => ({
   secure: request.nextUrl.protocol === "https:",
   path: "/",
 });
+
+/**
+ * CSRF guard for mutations: a browser always sends Origin on POST/DELETE, and it must be this app.
+ * SameSite=Lax alone still lets a sibling origin on the same site post with the cookie.
+ */
+export function crossOrigin(request: NextRequest) {
+  if (request.method === "GET" || request.method === "HEAD") return null;
+  const origin = request.headers.get("origin");
+  if (origin === null) return null; // not a browser: no ambient cookie to abuse
+  let host: string | null = null;
+  try { host = new URL(origin).host; } catch { /* malformed Origin is rejected below */ }
+  return host !== null && host === request.headers.get("host")
+    ? null
+    : NextResponse.json({ code: "forbidden_origin" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+}
 
 export function unavailable() {
   return NextResponse.json({ code: "service_unavailable" }, { status: 502, headers: { "Cache-Control": "no-store" } });

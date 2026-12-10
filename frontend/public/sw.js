@@ -1,6 +1,6 @@
-const CACHE = "minibank-shell-v1";
+﻿const CACHE = "minibank-shell-v2";
 const OFFLINE = "/offline";
-const SHELL = ["/", OFFLINE, "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable.png"];
+const SHELL = [OFFLINE, "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/icon-maskable.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)));
@@ -33,7 +33,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static/") || SHELL.slice(2).includes(url.pathname)) {
+  if (url.pathname.startsWith("/_next/static/") || SHELL.slice(1).includes(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const hit = await cache.match(request);

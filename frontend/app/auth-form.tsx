@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -6,8 +6,8 @@ import { useRef, useState, type FormEvent } from "react";
 import { ApiError, errorMessage, post, request } from "@/lib/bank";
 
 const fields = {
-  name: ["Nome", "text", "name", "Informe um nome de até 100 caracteres."],
-  email: ["E-mail", "email", "email", "Informe um e-mail válido de até 254 caracteres."],
+  name: ["Nome", "text", "name", "Informe um nome de atÃ© 100 caracteres."],
+  email: ["E-mail", "email", "email", "Informe um e-mail vÃ¡lido de atÃ© 254 caracteres."],
   password: ["Senha", "password", "current-password", "A senha deve ter pelo menos 8 caracteres."],
 } as const;
 
@@ -34,9 +34,9 @@ export function AuthForm({ signup = false }: { signup?: boolean }) {
       if (error instanceof ApiError && error.problem.errors) {
         setFieldErrors(Object.fromEntries(visibleFields.filter(field => error.problem.errors?.[field]).map(field => [field, fields[field][3]])));
       } else if (error instanceof ApiError && error.problem.code === "email_taken") {
-        setFieldErrors({ email: "Este e-mail já está cadastrado." });
+        setFieldErrors({ email: "Este e-mail jÃ¡ estÃ¡ cadastrado." });
       } else {
-        setError(error instanceof ApiError && error.status === 401 ? "E-mail ou senha inválidos." : errorMessage(error));
+        setError(error instanceof ApiError && error.status === 401 ? "E-mail ou senha invÃ¡lidos." : errorMessage(error));
       }
     } finally {
       locked.current = false;
@@ -44,7 +44,7 @@ export function AuthForm({ signup = false }: { signup?: boolean }) {
     }
   }
 
-  return <form className="grid gap-5" onSubmit={submit}>
+  return <form className="grid gap-5" method="post" onSubmit={submit}>{/* post: before hydration a GET would put the password in the URL */}
     {visibleFields.map(field => {
       const [label, type, autocomplete] = fields[field];
       return <label key={field}>{label}
@@ -55,6 +55,6 @@ export function AuthForm({ signup = false }: { signup?: boolean }) {
     })}
     {error && <p className="error" role="alert">{error}</p>}
     <button className="primary" disabled={busy}>{signup ? "Criar cadastro" : "Entrar"}</button>
-    <Link href={signup ? "/login" : "/signup"}>{signup ? "Já tenho cadastro" : "Criar cadastro"}</Link>
+    <Link href={signup ? "/login" : "/signup"}>{signup ? "JÃ¡ tenho cadastro" : "Criar cadastro"}</Link>
   </form>;
 }

@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-import { cookieName, forward, unavailable, upstream } from "@/lib/upstream";
+﻿import { NextRequest, NextResponse } from "next/server";
+import { cookieName, crossOrigin, forward, unavailable, upstream } from "@/lib/upstream";
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -13,6 +13,8 @@ async function proxy(request: NextRequest, { params }: Context) {
   const allowed = request.method === "GET" ? getPaths.has(route) : postPaths.has(route) || readPath.test(route);
   const headers = { "Cache-Control": "no-store" };
   if (!allowed) return new NextResponse(null, { status: 404, headers });
+  const forbidden = crossOrigin(request);
+  if (forbidden) return forbidden;
   const token = request.cookies.get(cookieName)?.value;
   if (!token) return new NextResponse(null, { status: 401, headers });
   try {
