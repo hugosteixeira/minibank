@@ -7,6 +7,7 @@ using MiniBank.Api;
 using MiniBank.Api.Accounts;
 using MiniBank.Api.Auth;
 using MiniBank.Api.Data;
+using MiniBank.Api.Idempotency;
 using MiniBank.Domain;
 using Scalar.AspNetCore;
 
@@ -17,6 +18,7 @@ builder.Services.AddExceptionHandler<ErrorHandling>();
 builder.Services.AddOpenApi();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<IdempotencyContext>();
 builder.Services.AddDbContext<MiniBankDbContext>(o => o
     .UseNpgsql(builder.Configuration.GetConnectionString("Postgres"))
     .UseSnakeCaseNamingConvention());

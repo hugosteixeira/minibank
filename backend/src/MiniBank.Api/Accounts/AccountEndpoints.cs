@@ -2,12 +2,15 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using MiniBank.Api.Auth;
 using MiniBank.Api.Data;
+using MiniBank.Api.Idempotency;
 using MiniBank.Domain;
 
 namespace MiniBank.Api.Accounts;
 
 public sealed record AccountResponse(Guid Id, string Number, long BalanceCents, string OwnerName);
-public sealed record MoneyRequest(long AmountCents);
+public sealed record MoneyRequest(long AmountCents) : IIdempotentRequest;
+public sealed record TransferRequest(string? ToAccountNumber, long AmountCents, string? Description) : IIdempotentRequest;
+public sealed record TransferResponse(Guid TransferId, long BalanceCents, EntryResponse Entry);
 public sealed record EntryResponse(Guid Id, LedgerEntryType Type, long AmountCents, long BalanceAfterCents, string Description, DateTimeOffset CreatedAt)
 {
     public static EntryResponse From(LedgerEntry e) => new(e.Id, e.Type, e.AmountCents, e.BalanceAfterCents, e.Description, e.CreatedAt);
@@ -62,11 +65,44 @@ public static class AccountEndpoints
             return found is null ? NoAccount() : Results.Ok(found);
         });
 
-        accounts.MapPost("/me/deposits", (MoneyRequest req, ClaimsPrincipal user, MiniBankDbContext db, TimeProvider clock, CancellationToken ct) =>
-            MoveMoney(db, user.UserId(), ct, account => account.Deposit(req.AmountCents, clock.GetUtcNow())));
+        accounts.MapPost("/me/deposits", (MoneyRequest req, ClaimsPrincipal user, MiniBankDbContext db, IdempotencyContext idem, TimeProvider clock, CancellationToken ct) =>
+            MoveMoney(db, idem, user.UserId(), ct, account => account.Deposit(req.AmountCents, clock.GetUtcNow())))
+            .WithIdempotency();
 
-        accounts.MapPost("/me/withdrawals", (MoneyRequest req, ClaimsPrincipal user, MiniBankDbContext db, TimeProvider clock, CancellationToken ct) =>
-            MoveMoney(db, user.UserId(), ct, account => account.Withdraw(req.AmountCents, clock.GetUtcNow())));
+        accounts.MapPost("/me/withdrawals", (MoneyRequest req, ClaimsPrincipal user, MiniBankDbContext db, IdempotencyContext idem, TimeProvider clock, CancellationToken ct) =>
+            MoveMoney(db, idem, user.UserId(), ct, account => account.Withdraw(req.AmountCents, clock.GetUtcNow())))
+            .WithIdempotency();
+
+        accounts.MapPost("/me/transfers", (TransferRequest req, ClaimsPrincipal user, MiniBankDbContext db, IdempotencyContext idem, TimeProvider clock, CancellationToken ct) =>
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (string.IsNullOrWhiteSpace(req.ToAccountNumber))
+                errors["toAccountNumber"] = ["The destination account number is required."];
+            if (req.Description?.Trim().Length > Transfer.MaxDescriptionLength)
+                errors["description"] = [$"Description is limited to {Transfer.MaxDescriptionLength} characters."];
+            if (errors.Count > 0) return Task.FromResult(Results.ValidationProblem(errors));
+
+            var userId = user.UserId();
+            var toNumber = req.ToAccountNumber!.Trim();
+            return MoneyRetry.ExecuteAsync(db, async ct =>
+            {
+                // Re-checked on every attempt: a concurrent duplicate may have committed meanwhile.
+                if (await idem.TryReplayAsync(db, ct) is { } replay) return replay;
+
+                var from = await db.Accounts.SingleOrDefaultAsync(a => a.UserId == userId, ct);
+                if (from is null) return NoAccount();
+                var to = await db.Accounts.SingleOrDefaultAsync(a => a.Number == toNumber, ct);
+                if (to is null)
+                    return Results.Problem("No account has this number.", statusCode: StatusCodes.Status404NotFound,
+                        extensions: new Dictionary<string, object?> { ["code"] = "destination_not_found" });
+
+                var (transfer, outEntry, inEntry) = Transfer.Execute(from, to, req.AmountCents, req.Description, clock.GetUtcNow());
+                db.AddRange(transfer, outEntry, inEntry);
+                var response = idem.Stage(db, StatusCodes.Status201Created,
+                    new TransferResponse(transfer.Id, from.BalanceCents, EntryResponse.From(outEntry)));
+                return await idem.SaveAsync(db, response, ct);
+            }, ct);
+        }).WithIdempotency();
 
         accounts.MapGet("/me/statement", async (ClaimsPrincipal user, MiniBankDbContext db, CancellationToken ct, int page = 1, int pageSize = 20) =>
         {
@@ -92,16 +128,19 @@ public static class AccountEndpoints
     }
 
     /// <summary>Loads the caller's account, applies <paramref name="change"/>, and saves balance and ledger together.</summary>
-    private static Task<IResult> MoveMoney(MiniBankDbContext db, Guid userId, CancellationToken ct, Func<Account, LedgerEntry> change) =>
+    private static Task<IResult> MoveMoney(
+        MiniBankDbContext db, IdempotencyContext idem, Guid userId, CancellationToken ct, Func<Account, LedgerEntry> change) =>
         MoneyRetry.ExecuteAsync<IResult>(db, async ct =>
         {
+            if (await idem.TryReplayAsync(db, ct) is { } replay) return replay;
+
             var account = await db.Accounts.SingleOrDefaultAsync(a => a.UserId == userId, ct);
             if (account is null) return NoAccount();
 
             var entry = change(account);
             db.LedgerEntries.Add(entry);
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new MoneyResponse(account.BalanceCents, EntryResponse.From(entry)));
+            var response = idem.Stage(db, StatusCodes.Status200OK, new MoneyResponse(account.BalanceCents, EntryResponse.From(entry)));
+            return await idem.SaveAsync(db, response, ct);
         }, ct);
 
     private static AccountResponse ToResponse(Account a, string owner) => new(a.Id, a.Number, a.BalanceCents, owner);
