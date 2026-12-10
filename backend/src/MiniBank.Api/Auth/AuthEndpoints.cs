@@ -13,20 +13,22 @@ public sealed record LoginResponse(string AccessToken, DateTimeOffset ExpiresAt)
 public static class AuthEndpoints
 {
     public const int MinPasswordLength = 8;
+    public const string RateLimitPolicy = "auth";
 
     private static readonly User DummyUser = User.Create("dummy@minibank.invalid", "dummy", "unset", DateTimeOffset.UnixEpoch);
     private static readonly string DummyHash = new PasswordHasher<User>().HashPassword(DummyUser, Guid.NewGuid().ToString());
 
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        var auth = app.MapGroup("/auth").WithTags("Auth");
+        // Rate limited per client IP: slows password guessing and caps the cost of hashing.
+        var auth = app.MapGroup("/auth").WithTags("Auth").RequireRateLimiting(RateLimitPolicy);
 
         auth.MapPost("/register", async (
             RegisterRequest req, MiniBankDbContext db, IPasswordHasher<User> hasher, TimeProvider clock, CancellationToken ct) =>
         {
             var errors = new Dictionary<string, string[]>();
-            if (string.IsNullOrWhiteSpace(req.Email) || !MailAddress.TryCreate(req.Email.Trim(), out _))
-                errors["email"] = ["A valid email is required."];
+            if (string.IsNullOrWhiteSpace(req.Email) || req.Email.Trim().Length > 254 || !MailAddress.TryCreate(req.Email.Trim(), out _))
+                errors["email"] = ["A valid email of up to 254 characters is required."];
             if (string.IsNullOrWhiteSpace(req.Name) || req.Name.Trim().Length > 100)
                 errors["name"] = ["Name is required (up to 100 characters)."];
             if (req.Password is null || req.Password.Length < MinPasswordLength)

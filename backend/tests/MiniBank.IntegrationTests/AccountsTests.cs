@@ -308,12 +308,14 @@ public class AccountsTests(MiniBankFactory factory)
         Assert.Equal([50L, 40, 30, 20, 10], amounts);
     }
 
-    [Fact]
-    public async Task Statement_page_past_the_end_returns_empty_items()
+    [Theory]
+    [InlineData(99)]
+    [InlineData(int.MaxValue)] // (page - 1) * pageSize would overflow an int
+    public async Task Statement_page_past_the_end_returns_empty_items(int page)
     {
         var client = await NewCustomerWithAccountAsync(factory, 100);
 
-        var response = await client.GetAsync("/accounts/me/statement?page=99&pageSize=20");
+        var response = await client.GetAsync($"/accounts/me/statement?page={page}&pageSize=100");
         var body = await response.Content.ReadFromJsonAsync<StatementResponse>();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

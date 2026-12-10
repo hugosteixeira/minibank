@@ -82,9 +82,10 @@ public static class AccountEndpoints
 
             var entries = db.LedgerEntries.AsNoTracking().Where(e => e.AccountId == accountId);
             var total = await entries.CountAsync(ct);
-            var items = await entries
+            var offset = (long)(page - 1) * pageSize; // long: a huge page must not overflow into an earlier page
+            var items = offset >= total ? [] : await entries
                 .OrderByDescending(e => e.CreatedAt).ThenByDescending(e => e.Id)
-                .Skip((page - 1) * pageSize).Take(pageSize)
+                .Skip((int)offset).Take(pageSize)
                 .ToListAsync(ct);
             return Results.Ok(new StatementResponse(items.Select(EntryResponse.From).ToList(), page, pageSize, total));
         });
