@@ -33,5 +33,13 @@ services:
       postgres: { condition: service_healthy }
       # No dependency on rabbitmq: the API must start and move money with the broker down (spec 03, rule 9).
 
+  web:
+    build: ./frontend
+    environment:
+      API_URL: http://api:8080
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      - api
+
 volumes:
   pgdata:
