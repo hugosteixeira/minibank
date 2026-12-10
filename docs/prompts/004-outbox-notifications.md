@@ -55,3 +55,9 @@ reviews are addressed with CI green.
   formatting, and the API serving money with the workers on and RabbitMQ unreachable.
 - Manual check with docker compose: RabbitMQ stopped, transfer `201`, no notification; RabbitMQ
   started, the notification arrived about 12 s later (backoff); normal delivery took ~0.4 s.
+- Codex's PR review: the compose file made the API wait for a healthy RabbitMQ, which contradicted
+  "starts with the broker down" (dependency removed, checked by starting only postgres and api);
+  an unroutable publish now makes the connection redeclare the topology before the retry; a
+  connection whose setup fails is disposed; requeues pause 1 s; the consumer validates every
+  required event field (missing JSON fields deserialize to defaults); the duplicate-delivery test
+  waits for a marker message instead of a fixed delay.

@@ -38,7 +38,10 @@ public sealed class NotificationHandler(MiniBankDbContext db, TimeProvider clock
         TransferCompleted? e;
         try { e = JsonSerializer.Deserialize<TransferCompleted>(payload, JsonSerializerOptions.Web); }
         catch (JsonException) { return NotificationOutcome.Malformed; }
-        if (e is null || e.ToUserId == Guid.Empty || e.AmountCents <= 0 || string.IsNullOrEmpty(e.FromAccountNumber))
+        // Missing JSON fields deserialize to defaults, so every required field is checked explicitly.
+        if (e is null || e.TransferId == Guid.Empty || e.FromAccountId == Guid.Empty || e.ToAccountId == Guid.Empty
+            || e.ToUserId == Guid.Empty || e.AmountCents is <= 0 or > Money.MaxAmountCents
+            || string.IsNullOrEmpty(e.FromAccountNumber) || e.OccurredAt == default)
             return NotificationOutcome.Malformed;
 
         var suffix = string.IsNullOrEmpty(e.Description) ? "" : $": {e.Description}";
@@ -78,8 +81,6 @@ public sealed class NotificationHandler(MiniBankDbContext db, TimeProvider clock
 /// </summary>
 public sealed class NotificationConsumer(RabbitMqConnection rabbit, IServiceScopeFactory scopes, ILogger<NotificationConsumer> log) : BackgroundService
 {
-    public const string Queue = RabbitMqConnection.NotificationsQueue;
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var delay = TimeSpan.FromSeconds(1);
@@ -93,7 +94,7 @@ public sealed class NotificationConsumer(RabbitMqConnection rabbit, IServiceScop
 
                 var consumer = new AsyncEventingBasicConsumer(channel);
                 consumer.ReceivedAsync += (_, delivery) => HandleAsync(channel, delivery, stoppingToken);
-                await channel.BasicConsumeAsync(Queue, autoAck: false, consumer, stoppingToken);
+                await channel.BasicConsumeAsync(RabbitMqConnection.NotificationsQueue, autoAck: false, consumer, stoppingToken);
                 delay = TimeSpan.FromSeconds(1);
 
                 // Stay here while the channel lives; when it closes, loop and reconnect.
@@ -126,6 +127,8 @@ public sealed class NotificationConsumer(RabbitMqConnection rabbit, IServiceScop
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
             log.LogError(e, "Handling message {MessageId} failed, requeueing", delivery.BasicProperties.MessageId);
+            // Pause before requeueing: during a database outage this bounds redeliveries instead of spinning.
+            await Task.Delay(TimeSpan.FromSeconds(1), ct);
             await channel.BasicNackAsync(delivery.DeliveryTag, multiple: false, requeue: true, ct);
         }
     }

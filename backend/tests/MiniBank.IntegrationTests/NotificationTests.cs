@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -76,11 +76,13 @@ public sealed class NotificationTests(MessagingFactory factory)
         await WaitForConsumerAsync(connection);
         await using var channel = await OpenPublishChannelAsync(connection);
 
+        var marker = Guid.NewGuid();
         await PublishAsync(channel, id, payload);
         await PublishAsync(channel, id, payload);
+        await PublishAsync(channel, marker, PayloadFor(await UserIdAsync(receiver)));
 
-        await EventuallyAsync(async ct => await CountNotificationsAsync(id, ct) == 1);
-        await Task.Delay(TimeSpan.FromSeconds(1));
+        // One queue, one consumer, in order: once the marker is stored, both duplicates were handled.
+        await EventuallyAsync(async ct => await CountNotificationsAsync(marker, ct) == 1);
         Assert.Equal(1, await CountNotificationsAsync(id));
     }
 
