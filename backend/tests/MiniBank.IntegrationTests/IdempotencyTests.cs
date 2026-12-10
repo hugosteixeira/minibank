@@ -149,7 +149,8 @@ public sealed class IdempotencyTests(MiniBankFactory factory)
     [Theory]
     [InlineData("has space")]
     [InlineData("cafÃ©")]
-    // No "" case: HttpClient drops a header with an empty value, so the server sees no key (not idempotent).
+    // No "" case: HttpClient and TestServer both drop a header with an empty value, so it cannot be sent here.
+    // The filter rejects an empty value (Length is 0) if a real client sends one.
     [InlineData(null)]
     public async Task Invalid_key_returns_400_without_writes(string? invalidKey)
     {
@@ -217,6 +218,29 @@ public sealed class IdempotencyTests(MiniBankFactory factory)
         Assert.False(succeeded.Headers.Contains(ReplayHeader));
         await AssertStoredResponseAsync(key, succeeded.StatusCode, await ReadBodyAsync(succeeded));
         await AssertAccountAsync(factory, account, 100, 1);
+    }
+
+    [Fact]
+    public async Task Duplicates_that_would_overdraw_after_the_winner_still_replay_it()
+    {
+        // Each duplicate alone would be valid, but after the winner the balance is 0: a duplicate that reads the
+        // account after the winner committed must replay the 200, never answer 422 insufficient_funds.
+        using var client = await NewCustomerWithAccountAsync(factory, 100);
+        var account = await GetAccountAsync(client);
+        var key = Guid.NewGuid().ToString("N");
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => TransferClient.Withdraw(client, 100, key)));
+        try
+        {
+            var bodies = await Task.WhenAll(responses.Select(r => r.Content.ReadAsStringAsync()));
+            Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+            Assert.Single(bodies.Distinct());
+            await AssertAccountAsync(factory, account, 0, 2);
+        }
+        finally
+        {
+            foreach (var response in responses) response.Dispose();
+        }
     }
 
     [Fact]

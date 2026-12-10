@@ -154,6 +154,21 @@ public sealed class TransferTests(MiniBankFactory factory)
         }
     }
 
+    [Fact]
+    public async Task A_description_with_a_NUL_character_gives_400_and_writes_nothing()
+    {
+        using var sender = await NewCustomerWithAccountAsync(factory, 500);
+        using var receiver = await NewCustomerWithAccountAsync(factory);
+        var from = await GetAccountAsync(sender);
+        var to = await GetAccountAsync(receiver);
+
+        using var response = await TransferClient.Transfer(sender, to.Number, 100, "a\0b");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertAccountAsync(factory, from, 500, 1);
+        await AssertAccountAsync(factory, to, 0, 0);
+    }
+
     private Task<(int Accounts, int Entries, int Transfers)> CountMoneyRowsAsync() =>
         factory.WithDbAsync(async db => (
             await db.Accounts.CountAsync(), await db.LedgerEntries.CountAsync(), await db.Transfers.CountAsync()));

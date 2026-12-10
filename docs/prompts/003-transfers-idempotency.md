@@ -52,3 +52,9 @@ and CI is green.
   forced unique-violation test was checked by mutation (removing the `catch` makes it fail).
   Minor fixes: hash the route pattern instead of the raw path, compare replays byte for byte,
   align the table name in the spec. Accepted and documented: the hash is taken before trimming.
+- Codex's PR review found a real race the tests had missed: a duplicate that checked the key
+  before the winner committed, then read the account after it, saw the drained balance and
+  answered `422` instead of replaying. Fix: look the key up **after** reading the accounts, so a
+  winner committed before that read is always visible (and one committed after it makes the
+  duplicate fail on `xmin` and retry). The new parallel full-balance test did not reproduce the
+  race by timing; the fix rests on the read order, which is written down in the code.

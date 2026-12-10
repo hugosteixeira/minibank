@@ -1,4 +1,4 @@
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using MiniBank.Api.Auth;
 using MiniBank.Api.Data;
@@ -76,8 +76,10 @@ public static class AccountEndpoints
         accounts.MapPost("/me/transfers", (TransferRequest req, ClaimsPrincipal user, MiniBankDbContext db, IdempotencyContext idem, TimeProvider clock, CancellationToken ct) =>
         {
             var errors = new Dictionary<string, string[]>();
-            if (string.IsNullOrWhiteSpace(req.ToAccountNumber))
+            if (string.IsNullOrWhiteSpace(req.ToAccountNumber) || req.ToAccountNumber.Contains('\0'))
                 errors["toAccountNumber"] = ["The destination account number is required."];
+            if (req.Description?.Contains('\0') == true) // PostgreSQL text cannot store NUL
+                errors["description"] = ["Description cannot contain NUL characters."];
             if (req.Description?.Trim().Length > Transfer.MaxDescriptionLength)
                 errors["description"] = [$"Description is limited to {Transfer.MaxDescriptionLength} characters."];
             if (errors.Count > 0) return Task.FromResult(Results.ValidationProblem(errors));
@@ -86,15 +88,16 @@ public static class AccountEndpoints
             var toNumber = req.ToAccountNumber!.Trim();
             return MoneyRetry.ExecuteAsync(db, async ct =>
             {
-                // Re-checked on every attempt: a concurrent duplicate may have committed meanwhile.
-                if (await idem.TryReplayAsync(db, ct) is { } replay) return replay;
-
                 var from = await db.Accounts.SingleOrDefaultAsync(a => a.UserId == userId, ct);
                 if (from is null) return NoAccount();
                 var to = await db.Accounts.SingleOrDefaultAsync(a => a.Number == toNumber, ct);
                 if (to is null)
                     return Results.Problem("No account has this number.", statusCode: StatusCodes.Status404NotFound,
                         extensions: new Dictionary<string, object?> { ["code"] = "destination_not_found" });
+
+                // After the accounts are read, on every attempt: a winner that committed before that read is
+                // visible here, so a duplicate replays it instead of failing on the balance the winner left.
+                if (await idem.TryReplayAsync(db, ct) is { } replay) return replay;
 
                 var (transfer, outEntry, inEntry) = Transfer.Execute(from, to, req.AmountCents, req.Description, clock.GetUtcNow());
                 db.AddRange(transfer, outEntry, inEntry);
@@ -132,10 +135,10 @@ public static class AccountEndpoints
         MiniBankDbContext db, IdempotencyContext idem, Guid userId, CancellationToken ct, Func<Account, LedgerEntry> change) =>
         MoneyRetry.ExecuteAsync<IResult>(db, async ct =>
         {
-            if (await idem.TryReplayAsync(db, ct) is { } replay) return replay;
-
             var account = await db.Accounts.SingleOrDefaultAsync(a => a.UserId == userId, ct);
             if (account is null) return NoAccount();
+            // After the account read: see the transfer endpoint.
+            if (await idem.TryReplayAsync(db, ct) is { } replay) return replay;
 
             var entry = change(account);
             db.LedgerEntries.Add(entry);
